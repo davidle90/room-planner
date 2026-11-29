@@ -180,6 +180,70 @@ new class extends Component
 
     </div>
 
+    <section class="mb-5">
+        <h2 class="mb-3 text-lg font-semibold text-slate-800">
+            Möbler
+        </h2>
+
+        <p class="mb-3 text-sm text-slate-600">
+            Dra en möbel till rummet eller klicka för att placera den.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+
+            <button
+                type="button"
+                draggable="true"
+                data-furniture-item="sofa"
+                class="rounded-lg border border-slate-300 bg-white p-3 text-left hover:bg-slate-50"
+            >
+                <span class="block font-medium text-slate-800">Soffa</span>
+                <span class="text-sm text-slate-500">200 × 90 cm</span>
+            </button>
+
+            <button
+                type="button"
+                draggable="true"
+                data-furniture-item="bed"
+                class="rounded-lg border border-slate-300 bg-white p-3 text-left hover:bg-slate-50"
+            >
+                <span class="block font-medium text-slate-800">Säng</span>
+                <span class="text-sm text-slate-500">160 × 200 cm</span>
+            </button>
+
+            <button
+                type="button"
+                draggable="true"
+                data-furniture-item="table"
+                class="rounded-lg border border-slate-300 bg-white p-3 text-left hover:bg-slate-50"
+            >
+                <span class="block font-medium text-slate-800">Bord</span>
+                <span class="text-sm text-slate-500">120 × 80 cm</span>
+            </button>
+
+            <button
+                type="button"
+                draggable="true"
+                data-furniture-item="chair"
+                class="rounded-lg border border-slate-300 bg-white p-3 text-left hover:bg-slate-50"
+            >
+                <span class="block font-medium text-slate-800">Stol</span>
+                <span class="text-sm text-slate-500">45 × 45 cm</span>
+            </button>
+
+            <button
+                type="button"
+                draggable="true"
+                data-furniture-item="wardrobe"
+                class="rounded-lg border border-slate-300 bg-white p-3 text-left hover:bg-slate-50"
+            >
+                <span class="block font-medium text-slate-800">Garderob</span>
+                <span class="text-sm text-slate-500">100 × 60 cm</span>
+            </button>
+
+        </div>
+    </section>
+
     {{-- Zoom toolbar --}}
     <div class="mb-3 flex flex-wrap items-center
                 justify-between gap-3">

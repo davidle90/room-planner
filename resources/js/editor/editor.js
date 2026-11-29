@@ -130,6 +130,76 @@ function initializeEditor(container) {
         listenerOptions
     );
 
+    // Start dragging a furniture item from the HTML library.
+    root.addEventListener(
+        'dragstart',
+        (event) => {
+            const item = event.target.closest('[data-furniture-item]');
+
+            if (!item) return;
+
+            event.dataTransfer.setData(
+                'application/x-furniture-type',
+                item.dataset.furnitureItem
+            );
+
+            event.dataTransfer.effectAllowed = 'copy';
+        },
+        listenerOptions
+    );
+
+    // Allow furniture to be dropped onto the canvas.
+    container.addEventListener(
+        'dragover',
+        (event) => {
+            event.preventDefault();
+
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'copy';
+            }
+        },
+        listenerOptions
+    );
+
+    // Create the furniture item at the pointer position.
+    container.addEventListener(
+        'drop',
+        (event) => {
+            event.preventDefault();
+
+            const type = event.dataTransfer.getData(
+                'application/x-furniture-type'
+            );
+
+            if (!type) return;
+
+            try {
+                editor.addFurnitureFromDrop(type, event);
+                console.log('Furniture added:', type);
+            } catch (error) {
+                console.error('Could not add furniture:', error);
+            }
+        },
+        listenerOptions
+    );
+
+    // Click is an accessible alternative to dragging.
+    root.addEventListener(
+        'click',
+        (event) => {
+            const item = event.target.closest('[data-furniture-item]');
+
+            if (!item) return;
+
+            try {
+                editor.addFurnitureCentered(item.dataset.furnitureItem);
+            } catch (error) {
+                console.error('Could not add furniture:', error);
+            }
+        },
+        listenerOptions
+    );
+
     function cleanup() {
         resizeObserver.disconnect();
 

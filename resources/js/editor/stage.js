@@ -2,6 +2,7 @@ import Konva from 'konva';
 
 import { editorConfig } from './config';
 import { createRoom } from './room';
+import { createFurnitureManager } from './furniture';
 
 export function createStage(container, options = {}) {
     if (!container) {
@@ -54,6 +55,12 @@ export function createStage(container, options = {}) {
 
     // Create the room.
     const room = createRoom(
+        contentLayer,
+        initialWidthCm,
+        initialHeightCm
+    );
+
+    const furniture = createFurnitureManager(
         contentLayer,
         initialWidthCm,
         initialHeightCm
@@ -298,6 +305,8 @@ export function createStage(container, options = {}) {
 
         room.updateDimensions(widthCm, heightCm);
 
+        furniture.updateRoomDimensions(widthCm, heightCm);
+
         Object.assign(floorPlan, room.getData());
     }
 
@@ -308,7 +317,10 @@ export function createStage(container, options = {}) {
 
     // Return a copy of the current project data.
     function getFloorPlan() {
-        return JSON.parse(JSON.stringify(room.getData()));
+        return {
+            ...room.getData(),
+            furniture: furniture.getData(),
+        };
     }
 
     // Responsive resizing.
@@ -333,12 +345,21 @@ export function createStage(container, options = {}) {
         applyCamera();
     }
 
+    function addFurnitureFromDrop(type, event) {
+        return furniture.addFurnitureAtPointer(type, event);
+    }
+
+    function addFurnitureCentered(type) {
+        return furniture.addFurnitureCentered(type);
+    }
+
     function destroy() {
         stopPanning();
 
         documentRef.removeEventListener('mouseup', stopPanning);
         documentRef.removeEventListener('touchend', stopPanning);
 
+        furniture.destroy();
         stage.destroy();
     }
 
@@ -359,6 +380,8 @@ export function createStage(container, options = {}) {
         setRoomDimensions,
         setWallThickness,
         getFloorPlan,
+        addFurnitureFromDrop,
+        addFurnitureCentered,
         destroy,
     };
 }
