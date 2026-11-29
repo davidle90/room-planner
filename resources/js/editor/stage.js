@@ -431,6 +431,52 @@ export function createStage(container, options = {}) {
         return true;
     }
 
+    function loadFloorPlan(state) {
+        if (
+            !state ||
+            !state.room ||
+            !Array.isArray(state.furniture)
+        ) {
+            throw new Error('Den sparade planritningen har fel format.');
+        }
+
+        const { width, height } = state.room;
+
+        if (
+            !Number.isInteger(width) ||
+            !Number.isInteger(height) ||
+            width < 50 ||
+            height < 50 ||
+            width > 2000 ||
+            height > 2000
+        ) {
+            throw new Error('Planritningen innehåller ogiltiga rumsdimensioner.');
+        }
+
+        room.updateDimensions(width, height);
+
+        furniture.updateRoomDimensions(width, height);
+
+        if (
+            Array.isArray(state.walls) &&
+            state.walls.length > 0 &&
+            Number.isFinite(state.walls[0].thickness)
+        ) {
+            room.updateWallThickness(state.walls[0].thickness);
+        }
+
+        furniture.loadData(state.furniture);
+
+        Object.assign(floorPlan, room.getData());
+
+        history.clear();
+        previousHistoryState = getHistoryState();
+
+        contentLayer.batchDraw();
+
+        return true;
+    }
+
     function undo() {
         const currentState = getHistoryState();
         const previousState = history.undo(currentState);
@@ -480,6 +526,7 @@ export function createStage(container, options = {}) {
         setRoomDimensions,
         setWallThickness,
         getFloorPlan,
+        loadFloorPlan,
         addFurnitureFromDrop,
         addFurnitureCentered,
         validateLayout,

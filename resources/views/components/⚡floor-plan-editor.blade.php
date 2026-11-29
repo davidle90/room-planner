@@ -311,6 +311,30 @@ new class extends Component
                 Gör om
             </button>
 
+            <button
+                type="button"
+                data-editor-save-local
+                class="rounded-md bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700"
+            >
+                Spara lokalt
+            </button>
+
+            <button
+                type="button"
+                data-editor-load-local
+                class="rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100"
+            >
+                Ladda sparad
+            </button>
+
+            <span
+                data-editor-storage-status
+                class="text-sm text-gray-600"
+                aria-live="polite"
+            >
+                Inte sparad
+            </span>
+
         </div>
 
         <span class="text-xs text-gray-500">

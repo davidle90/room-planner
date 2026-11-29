@@ -1,4 +1,8 @@
 import { createStage } from './stage';
+import {
+    saveCurrentProject,
+    loadCurrentProject,
+} from './storage';
 
 const activeEditors = new Map();
 
@@ -32,6 +36,18 @@ function initializeEditor(container) {
 
     const undoButton = root.querySelector('[data-editor-undo]');
     const redoButton = root.querySelector('[data-editor-redo]');
+
+    const saveLocalButton = root.querySelector(
+        '[data-editor-save-local]'
+    );
+
+    const loadLocalButton = root.querySelector(
+        '[data-editor-load-local]'
+    );
+
+    const storageStatus = root.querySelector(
+        '[data-editor-storage-status]'
+    );
 
     const initialWidthCm = Number.parseInt(
         root.dataset.widthCm,
@@ -108,6 +124,86 @@ function initializeEditor(container) {
         'click',
         () => {
             editor.redo();
+        },
+        listenerOptions
+    );
+
+    saveLocalButton?.addEventListener(
+        'click',
+        async () => {
+            if (storageStatus) {
+                storageStatus.textContent = 'Sparar...';
+            }
+
+            try {
+                const floorPlan = editor.getFloorPlan();
+
+                const record = await saveCurrentProject(floorPlan);
+
+                const savedTime = new Date(
+                    record.savedAt
+                ).toLocaleTimeString('sv-SE', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                });
+
+                if (storageStatus) {
+                    storageStatus.textContent =
+                        `Sparad lokalt kl. ${savedTime}`;
+                }
+
+                console.log('Planritning sparad lokalt:', record);
+            } catch (error) {
+                console.error('Kunde inte spara lokalt:', error);
+
+                if (storageStatus) {
+                    storageStatus.textContent =
+                        'Kunde inte spara planritningen.';
+                }
+            }
+        },
+        listenerOptions
+    );
+
+    loadLocalButton?.addEventListener(
+        'click',
+        async () => {
+            if (storageStatus) {
+                storageStatus.textContent = 'Laddar...';
+            }
+
+            try {
+                const record = await loadCurrentProject();
+
+                if (!record) {
+                    if (storageStatus) {
+                        storageStatus.textContent =
+                            'Ingen lokalt sparad planritning hittades.';
+                    }
+
+                    return;
+                }
+
+                editor.loadFloorPlan(record.data);
+
+                const savedTime = new Date(
+                    record.savedAt
+                ).toLocaleString('sv-SE');
+
+                if (storageStatus) {
+                    storageStatus.textContent =
+                        `Senast sparad: ${savedTime}`;
+                }
+
+                console.log('Planritning laddad:', record);
+            } catch (error) {
+                console.error('Kunde inte ladda lokalt:', error);
+
+                if (storageStatus) {
+                    storageStatus.textContent =
+                        'Kunde inte läsa den sparade planritningen.';
+                }
+            }
         },
         listenerOptions
     );
