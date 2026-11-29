@@ -73,6 +73,8 @@ export function createFurnitureManager(
         Number(options.clearanceCm ?? DEFAULT_CLEARANCE_CM)
     );
 
+    let onChange = options.onChange ?? null;
+
     const items = new Map();
     const nodes = new Map();
     const lastValidGeometry = new Map();
@@ -224,6 +226,12 @@ export function createFurnitureManager(
         return applyValidationStyles(getValidation());
     }
 
+    function notifyChange() {
+        if (typeof onChange === 'function') {
+            onChange();
+        }
+    }
+
     function commitOrRestore(item, node) {
         const isValid = isCandidateValid(item, item.id);
 
@@ -302,7 +310,12 @@ export function createFurnitureManager(
 
         node.on('dragend', () => {
             readNodeGeometry(item, node);
-            commitOrRestore(item, node);
+
+            const validation = commitOrRestore(item, node);
+
+            if (validation.valid) {
+                notifyChange();
+            }
         });
 
         node.on('transformstart', () => {
@@ -320,7 +333,11 @@ export function createFurnitureManager(
             // Store dimensions and rotation before resetting scale.
             node.scale({ x: 1, y: 1 });
 
-            commitOrRestore(item, node);
+            const validation = commitOrRestore(item, node);
+
+            if (validation.valid) {
+                notifyChange();
+            }
         });
 
         furnitureGroup.add(node);
@@ -511,6 +528,7 @@ export function createFurnitureManager(
         selectFurniture(item.id);
 
         refreshValidationStyles();
+        notifyChange();
 
         return item;
     }
@@ -591,6 +609,46 @@ export function createFurnitureManager(
         return selectedId;
     }
 
+    function clearFurniture() {
+        transformer.nodes([]);
+
+        for (const node of nodes.values()) {
+            node.destroy();
+        }
+
+        items.clear();
+        nodes.clear();
+        lastValidGeometry.clear();
+
+        selectedId = null;
+    }
+
+    function loadData(data = []) {
+        clearFurniture();
+
+        for (const source of data) {
+            const item = {
+                ...source,
+            };
+
+            items.set(item.id, item);
+
+            createFurnitureNode(item);
+            saveValidGeometry(item);
+
+            const numericId = Number(
+                String(item.id).replace('furniture-', '')
+            );
+
+            if (Number.isFinite(numericId)) {
+                nextId = Math.max(nextId, numericId + 1);
+            }
+        }
+
+        refreshValidationStyles();
+        layer.batchDraw();
+    }
+
     function destroy() {
         stage.off('.furnitureSelection');
 
@@ -616,6 +674,13 @@ export function createFurnitureManager(
         getValidation,
         refreshValidationStyles,
         setClearanceCm,
+        setOnChange(callback) {
+            onChange = typeof callback === 'function'
+                ? callback
+                : null;
+        },
+        clearFurniture,
+        loadData,
         destroy,
     };
 }

@@ -3,6 +3,7 @@ import Konva from 'konva';
 import { editorConfig } from './config';
 import { createRoom } from './room';
 import { createFurnitureManager } from './furniture';
+import { createHistory } from './history';
 
 export function createStage(container, options = {}) {
     if (!container) {
@@ -42,6 +43,12 @@ export function createStage(container, options = {}) {
     const initialWidthCm = options.initialWidthCm ?? 400;
     const initialHeightCm = options.initialHeightCm ?? 300;
 
+    const history = createHistory({
+        maxHistory: 50,
+    });
+
+    let previousHistoryState = null;
+
     // Structured floor plan data.
     const floorPlan = {
         version: 1,
@@ -60,13 +67,41 @@ export function createStage(container, options = {}) {
         initialHeightCm
     );
 
-    const furniture = createFurnitureManager(
+    let furniture = null;
+
+    function getHistoryState() {
+        const roomData = room.getData();
+
+        return {
+            version: 1,
+            unit: 'cm',
+            room: roomData.room,
+            furniture: furniture.getData(),
+        };
+    }
+
+    function recordChange() {
+        const currentState = getHistoryState();
+
+        if (previousHistoryState) {
+            history.record(previousHistoryState);
+        }
+
+        previousHistoryState = currentState;
+    }
+
+    furniture = createFurnitureManager(
         contentLayer,
         initialWidthCm,
-        initialHeightCm
+        initialHeightCm,
+        {
+            onChange: recordChange,
+        }
     );
 
     Object.assign(floorPlan, room.getData());
+
+    previousHistoryState = getHistoryState();
 
     function redrawGrid() {
         gridLayer.destroyChildren();
@@ -360,6 +395,64 @@ export function createStage(container, options = {}) {
         return furniture.addFurnitureCentered(type);
     }
 
+    function restoreHistoryState(state) {
+        if (
+            !state ||
+            !state.room ||
+            !Array.isArray(state.furniture)
+        ) {
+            console.error('Invalid history state:', state);
+            return false;
+        }
+
+        const { width, height } = state.room;
+
+        if (
+            !Number.isInteger(width) ||
+            !Number.isInteger(height) ||
+            width < 50 ||
+            height < 50 ||
+            width > 2000 ||
+            height > 2000
+        ) {
+            console.error('Invalid room dimensions in history:', state.room);
+            return false;
+        }
+
+        room.updateDimensions(width, height);
+
+        furniture.updateRoomDimensions(width, height);
+        furniture.loadData(state.furniture);
+
+        Object.assign(floorPlan, room.getData());
+
+        previousHistoryState = getHistoryState();
+
+        return true;
+    }
+
+    function undo() {
+        const currentState = getHistoryState();
+        const previousState = history.undo(currentState);
+
+        if (!previousState) {
+            return false;
+        }
+
+        return restoreHistoryState(previousState);
+    }
+
+    function redo() {
+        const currentState = getHistoryState();
+        const nextState = history.redo(currentState);
+
+        if (!nextState) {
+            return false;
+        }
+
+        return restoreHistoryState(nextState);
+    }
+
     function destroy() {
         stopPanning();
 
@@ -391,6 +484,10 @@ export function createStage(container, options = {}) {
         addFurnitureCentered,
         validateLayout,
         setFurnitureClearanceCm,
+        undo,
+        redo,
+        canUndo: history.canUndo,
+        canRedo: history.canRedo,
         destroy,
     };
 }

@@ -295,6 +295,22 @@ new class extends Component
                 Återställ vy
             </button>
 
+            <button
+                type="button"
+                data-editor-undo
+                class="rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            >
+                Ångra
+            </button>
+
+            <button
+                type="button"
+                data-editor-redo
+                class="rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+            >
+                Gör om
+            </button>
+
         </div>
 
         <span class="text-xs text-gray-500">

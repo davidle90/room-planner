@@ -30,6 +30,9 @@ function initializeEditor(container) {
         '[data-editor-reset]'
     );
 
+    const undoButton = root.querySelector('[data-editor-undo]');
+    const redoButton = root.querySelector('[data-editor-redo]');
+
     const initialWidthCm = Number.parseInt(
         root.dataset.widthCm,
         10
@@ -90,6 +93,22 @@ function initializeEditor(container) {
     resetButton?.addEventListener(
         'click',
         editor.resetView,
+        listenerOptions
+    );
+
+    undoButton?.addEventListener(
+        'click',
+        () => {
+            editor.undo();
+        },
+        listenerOptions
+    );
+
+    redoButton?.addEventListener(
+        'click',
+        () => {
+            editor.redo();
+        },
         listenerOptions
     );
 
@@ -197,6 +216,48 @@ function initializeEditor(container) {
                 console.error('Could not add furniture:', error);
             }
         },
+        listenerOptions
+    );
+
+    function handleKeyDown(event) {
+        const target = event.target;
+
+        if (
+            target instanceof HTMLInputElement ||
+            target instanceof HTMLTextAreaElement ||
+            target instanceof HTMLSelectElement ||
+            target?.isContentEditable
+        ) {
+            return;
+        }
+
+        const modifier = event.ctrlKey || event.metaKey;
+
+        if (!modifier) {
+            return;
+        }
+
+        if (event.key.toLowerCase() === 'z') {
+            event.preventDefault();
+
+            if (event.shiftKey) {
+                editor.redo();
+            } else {
+                editor.undo();
+            }
+
+            return;
+        }
+
+        if (event.key.toLowerCase() === 'y') {
+            event.preventDefault();
+            editor.redo();
+        }
+    }
+
+    document.addEventListener(
+        'keydown',
+        handleKeyDown,
         listenerOptions
     );
 
