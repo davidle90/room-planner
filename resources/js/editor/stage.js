@@ -304,7 +304,6 @@ export function createStage(container, options = {}) {
         }
 
         room.updateDimensions(widthCm, heightCm);
-
         furniture.updateRoomDimensions(widthCm, heightCm);
 
         Object.assign(floorPlan, room.getData());

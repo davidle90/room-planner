@@ -2,17 +2,58 @@ import Konva from 'konva';
 import { cmToCanvasUnits, canvasUnitsToCm } from './units';
 import { FURNITURE_CATALOG } from './furniture-catalog';
 
+const MIN_FURNITURE_SIZE_CM = 20;
+
 export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
     const furnitureGroup = new Konva.Group();
     layer.add(furnitureGroup);
 
+    const transformer = new Konva.Transformer({
+        nodes: [],
+        rotateEnabled: true,
+        resizeEnabled: true,
+        flipEnabled: false,
+        keepRatio: false,
+        rotationSnaps: [0, 90, 180, 270],
+        rotationSnapTolerance: 5,
+        enabledAnchors: [
+            'top-left',
+            'top-center',
+            'top-right',
+            'middle-left',
+            'middle-right',
+            'bottom-left',
+            'bottom-center',
+            'bottom-right',
+        ],
+        anchorSize: 9,
+        borderStroke: '#2563eb',
+        anchorStroke: '#2563eb',
+        anchorFill: '#ffffff',
+        padding: 3,
+        boundBoxFunc(oldBox, newBox) {
+            if (
+                Math.abs(newBox.width) < cmToCanvasUnits(MIN_FURNITURE_SIZE_CM) ||
+                Math.abs(newBox.height) < cmToCanvasUnits(MIN_FURNITURE_SIZE_CM)
+            ) {
+                return oldBox;
+            }
+
+            return newBox;
+        },
+    });
+
+    layer.add(transformer);
+
     let roomWidth = roomWidthCm;
     let roomHeight = roomHeightCm;
     let nextId = 1;
+    let selectedId = null;
 
     const items = new Map();
+    const nodes = new Map();
 
-    function positionGroup() {
+    function positionFurnitureGroup() {
         furnitureGroup.position({
             x: -cmToCanvasUnits(roomWidth) / 2,
             y: -cmToCanvasUnits(roomHeight) / 2,
@@ -20,43 +61,53 @@ export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
     }
 
     function clampPosition(x, y, width, height) {
-        const maxX = Math.max(0, roomWidth - width);
-        const maxY = Math.max(0, roomHeight - height);
-
         return {
-            x: Math.max(0, Math.min(x, maxX)),
-            y: Math.max(0, Math.min(y, maxY)),
+            x: Math.max(0, Math.min(x, Math.max(0, roomWidth - width))),
+            y: Math.max(0, Math.min(y, Math.max(0, roomHeight - height))),
         };
     }
 
-    function createFurnitureShape(item) {
+    function updateNodeGeometry(item, node) {
+        const rect = node.findOne('.furniture-body');
+        const label = node.findOne('.furniture-label');
+
         const width = cmToCanvasUnits(item.widthCm);
         const height = cmToCanvasUnits(item.heightCm);
 
-        const group = new Konva.Group({
+        rect.width(width);
+        rect.height(height);
+
+        label.width(Math.max(10, width - 6));
+        label.position({
+            x: 3,
+            y: Math.max(3, height / 2 - 9),
+        });
+
+        node.offset({
+            x: width / 2,
+            y: height / 2,
+        });
+
+        node.position({
+            x: cmToCanvasUnits(item.xCm + item.widthCm / 2),
+            y: cmToCanvasUnits(item.yCm + item.heightCm / 2),
+        });
+
+        node.rotation(item.rotation || 0);
+        node.scale({ x: 1, y: 1 });
+    }
+
+    function createFurnitureNode(item) {
+        const width = cmToCanvasUnits(item.widthCm);
+        const height = cmToCanvasUnits(item.heightCm);
+
+        const node = new Konva.Group({
             id: item.id,
-            x: cmToCanvasUnits(item.xCm),
-            y: cmToCanvasUnits(item.yCm),
             draggable: true,
         });
 
-        group.on('dragmove', () => {
-            const position = group.position();
-
-            const clamped = clampPosition(
-                canvasUnitsToCm(position.x),
-                canvasUnitsToCm(position.y),
-                item.widthCm,
-                item.heightCm
-            );
-
-            group.position({
-                x: cmToCanvasUnits(clamped.x),
-                y: cmToCanvasUnits(clamped.y),
-            });
-        });
-
-        group.add(new Konva.Rect({
+        const rect = new Konva.Rect({
+            name: 'furniture-body',
             x: 0,
             y: 0,
             width,
@@ -66,9 +117,10 @@ export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
             strokeWidth: 1.5,
             cornerRadius: 4,
             listening: true,
-        }));
+        });
 
-        group.add(new Konva.Text({
+        const label = new Konva.Text({
+            name: 'furniture-label',
             x: 3,
             y: Math.max(3, height / 2 - 9),
             width: Math.max(10, width - 6),
@@ -78,43 +130,137 @@ export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
             fill: '#1e293b',
             align: 'center',
             listening: false,
-        }));
+        });
 
-        group.on('mouseenter', () => {
+        node.add(rect);
+        node.add(label);
+
+        node.on('click tap', () => {
+            selectFurniture(item.id);
+        });
+
+        node.on('mouseenter', () => {
             document.body.style.cursor = 'move';
         });
 
-        group.on('mouseleave', () => {
+        node.on('mouseleave', () => {
             document.body.style.cursor = 'default';
         });
 
-        group.on('dragend', () => {
-            const position = group.position();
+        node.on('dragmove', () => {
+            const position = node.position();
 
-            item.xCm = canvasUnitsToCm(position.x);
-            item.yCm = canvasUnitsToCm(position.y);
+            const xCm = canvasUnitsToCm(position.x) - item.widthCm / 2;
+            const yCm = canvasUnitsToCm(position.y) - item.heightCm / 2;
 
             const clamped = clampPosition(
-                item.xCm,
-                item.yCm,
+                xCm,
+                yCm,
                 item.widthCm,
                 item.heightCm
             );
 
-            item.xCm = clamped.x;
-            item.yCm = clamped.y;
-
-            group.position({
-                x: cmToCanvasUnits(item.xCm),
-                y: cmToCanvasUnits(item.yCm),
+            node.position({
+                x: cmToCanvasUnits(clamped.x + item.widthCm / 2),
+                y: cmToCanvasUnits(clamped.y + item.heightCm / 2),
             });
+        });
 
+        node.on('dragend', () => {
+            saveNodeGeometry(item, node);
+        });
+
+        node.on('transformend', () => {
+            const rect = node.findOne('.furniture-body');
+
+            const scaleX = node.scaleX();
+            const scaleY = node.scaleY();
+
+            item.widthCm = Math.max(
+                MIN_FURNITURE_SIZE_CM,
+                canvasUnitsToCm(rect.width() * scaleX)
+            );
+
+            item.heightCm = Math.max(
+                MIN_FURNITURE_SIZE_CM,
+                canvasUnitsToCm(rect.height() * scaleY)
+            );
+
+            item.rotation = ((node.rotation() % 360) + 360) % 360;
+
+            item.xCm = canvasUnitsToCm(node.x()) - item.widthCm / 2;
+            item.yCm = canvasUnitsToCm(node.y()) - item.heightCm / 2;
+
+            node.scale({ x: 1, y: 1 });
+
+            updateNodeGeometry(item, node);
+            saveNodeGeometry(item, node);
+
+            transformer.forceUpdate();
             layer.batchDraw();
         });
 
-        furnitureGroup.add(group);
-        return group;
+        furnitureGroup.add(node);
+
+        updateNodeGeometry(item, node);
+
+        nodes.set(item.id, node);
+
+        return node;
     }
+
+    function saveNodeGeometry(item, node) {
+        const position = node.position();
+
+        item.xCm = canvasUnitsToCm(position.x) - item.widthCm / 2;
+        item.yCm = canvasUnitsToCm(position.y) - item.heightCm / 2;
+        item.rotation = ((node.rotation() % 360) + 360) % 360;
+
+        const clamped = clampPosition(
+            item.xCm,
+            item.yCm,
+            item.widthCm,
+            item.heightCm
+        );
+
+        item.xCm = clamped.x;
+        item.yCm = clamped.y;
+
+        node.position({
+            x: cmToCanvasUnits(item.xCm + item.widthCm / 2),
+            y: cmToCanvasUnits(item.yCm + item.heightCm / 2),
+        });
+
+        layer.batchDraw();
+    }
+
+    function selectFurniture(id) {
+        if (!items.has(id)) return;
+
+        selectedId = id;
+
+        const node = nodes.get(id);
+
+        transformer.nodes([node]);
+        transformer.moveToTop();
+
+        layer.batchDraw();
+    }
+
+    function deselectFurniture() {
+        selectedId = null;
+        transformer.nodes([]);
+        layer.batchDraw();
+    }
+
+    // Clicking an empty area of the stage clears selection.
+    const stage = layer.getStage();
+
+    stage.on('mousedown.furnitureSelection touchstart.furnitureSelection', (event) => {
+        if (event.target === stage) {
+            deselectFurniture();
+        }
+    });
 
     function addFurniture(type, xCm, yCm) {
         const definition = FURNITURE_CATALOG[type];
@@ -152,7 +298,10 @@ export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
         };
 
         items.set(item.id, item);
-        createFurnitureShape(item);
+
+        createFurnitureNode(item);
+        selectFurniture(item.id);
+
         layer.batchDraw();
 
         return item;
@@ -172,18 +321,10 @@ export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
         );
     }
 
-    function addFurnitureAtCanvasPosition(type, x, y) {
-        return addFurniture(
-            type,
-            canvasUnitsToCm(x),
-            canvasUnitsToCm(y)
-        );
-    }
-
     function addFurnitureAtPointer(type, event) {
-        const stage = furnitureGroup.getStage();
+        const currentStage = layer.getStage();
 
-        stage.setPointersPositions(event);
+        currentStage.setPointersPositions(event);
 
         const pointer = furnitureGroup.getRelativePointerPosition();
 
@@ -208,7 +349,7 @@ export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
         roomWidth = widthCm;
         roomHeight = heightCm;
 
-        positionGroup();
+        positionFurnitureGroup();
 
         for (const [id, item] of items) {
             const position = clampPosition(
@@ -221,16 +362,14 @@ export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
             item.xCm = position.x;
             item.yCm = position.y;
 
-            const node = furnitureGroup.findOne(`#${id}`);
+            const node = nodes.get(id);
 
             if (node) {
-                node.position({
-                    x: cmToCanvasUnits(item.xCm),
-                    y: cmToCanvasUnits(item.yCm),
-                });
+                updateNodeGeometry(item, node);
             }
         }
 
+        transformer.forceUpdate();
         layer.batchDraw();
     }
 
@@ -238,19 +377,29 @@ export function createFurnitureManager(layer, roomWidthCm, roomHeightCm) {
         return Array.from(items.values()).map(item => ({ ...item }));
     }
 
-    function destroy() {
-        furnitureGroup.destroy();
-        items.clear();
+    function getSelectedId() {
+        return selectedId;
     }
 
-    positionGroup();
+    function destroy() {
+        stage.off('.furnitureSelection');
+        transformer.destroy();
+        furnitureGroup.destroy();
+
+        items.clear();
+        nodes.clear();
+    }
+
+    positionFurnitureGroup();
 
     return {
         addFurniture,
         addFurnitureCentered,
-        addFurnitureAtCanvasPosition,
         addFurnitureAtPointer,
         updateRoomDimensions,
+        selectFurniture,
+        deselectFurniture,
+        getSelectedId,
         getData,
         destroy,
     };
