@@ -322,6 +322,14 @@ export function createStage(container, options = {}) {
         };
     }
 
+    function validateLayout() {
+        return furniture.getValidation();
+    }
+
+    function setFurnitureClearanceCm(value) {
+        return furniture.setClearanceCm(value);
+    }
+
     // Responsive resizing.
     function resize(newWidth, newHeight) {
         newWidth = Math.max(1, newWidth);
@@ -381,6 +389,8 @@ export function createStage(container, options = {}) {
         getFloorPlan,
         addFurnitureFromDrop,
         addFurnitureCentered,
+        validateLayout,
+        setFurnitureClearanceCm,
         destroy,
     };
 }
