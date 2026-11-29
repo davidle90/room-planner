@@ -4,29 +4,183 @@ use Livewire\Component;
 
 new class extends Component
 {
-    //
+    public $widthCm = 400;
+    public $heightCm = 300;
+    public $wallThicknessCm = 10;
+
+    protected function rules(): array
+    {
+        return [
+            'widthCm' => ['required', 'integer', 'min:50', 'max:2000'],
+            'heightCm' => ['required', 'integer', 'min:50', 'max:2000'],
+            'wallThicknessCm' => ['required', 'integer', 'min:5', 'max:50'],
+        ];
+    }
+
+    public function updated($property): void
+    {
+        if (! in_array($property, [
+            'widthCm',
+            'heightCm',
+            'wallThicknessCm',
+        ], true)) {
+            return;
+        }
+
+        $validated = $this->validate();
+
+        if ($property === 'wallThicknessCm') {
+            $this->dispatch(
+                'wall-thickness-updated',
+                thicknessCm: (int) $validated['wallThicknessCm']
+            );
+
+            return;
+        }
+
+        $this->dispatch(
+            'room-dimensions-updated',
+            widthCm: (int) $validated['widthCm'],
+            heightCm: (int) $validated['heightCm']
+        );
+    }
 };
 ?>
 
 <div
     data-floor-plan-root
+    data-width-cm="{{ $widthCm }}"
+    data-height-cm="{{ $heightCm }}"
     class="w-full m-2"
 >
 
-    {{-- Editor heading --}}
-    <div class="mb-5">
+    {{-- Heading --}}
+    <div class="mb-6">
 
         <h2 class="text-xl font-semibold text-gray-900">
             Planera ditt rum
         </h2>
 
         <p class="mt-1 text-sm text-gray-500">
-            Skapa en planritning och se om dina möbler får plats.
+            Ange rummets mått för att skapa din planritning.
         </p>
 
     </div>
 
-    {{-- Toolbar --}}
+    {{-- Room measurements --}}
+    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+        {{-- Width --}}
+        <div>
+
+            <label
+                for="room-width"
+                class="mb-2 block text-sm font-medium text-gray-700"
+            >
+                Rummets bredd
+            </label>
+
+            <div class="relative">
+
+                <input
+                    id="room-width"
+                    type="number"
+                    min="50"
+                    max="2000"
+                    step="1"
+                    wire:model.live.debounce.500ms="widthCm"
+                    aria-invalid="{{ $errors->has('widthCm') ? 'true' : 'false' }}"
+                    class="block w-full rounded-lg border
+                           border-gray-300 bg-white px-4 py-3
+                           pr-14 text-gray-900 shadow-sm
+                           focus:border-blue-500 focus:outline-none
+                           focus:ring-2 focus:ring-blue-200"
+                >
+
+                <span
+                    class="absolute right-4 top-1/2
+                           -translate-y-1/2 text-sm text-gray-500"
+                >
+                    cm
+                </span>
+
+            </div>
+
+            @error('widthCm')
+                <p class="mt-2 text-sm text-red-600">
+                    {{ $message }}
+                </p>
+            @enderror
+
+        </div>
+
+        {{-- Height --}}
+        <div>
+
+            <label
+                for="room-height"
+                class="mb-2 block text-sm font-medium text-gray-700"
+            >
+                Rummets höjd
+            </label>
+
+            <div class="relative">
+
+                <input
+                    id="room-height"
+                    type="number"
+                    min="50"
+                    max="2000"
+                    step="1"
+                    wire:model.live.debounce.500ms="heightCm"
+                    aria-invalid="{{ $errors->has('heightCm') ? 'true' : 'false' }}"
+                    class="block w-full rounded-lg border
+                           border-gray-300 bg-white px-4 py-3
+                           pr-14 text-gray-900 shadow-sm
+                           focus:border-blue-500 focus:outline-none
+                           focus:ring-2 focus:ring-blue-200"
+                >
+
+                <span
+                    class="absolute right-4 top-1/2
+                           -translate-y-1/2 text-sm text-gray-500"
+                >
+                    cm
+                </span>
+
+            </div>
+
+            @error('heightCm')
+                <p class="mt-2 text-sm text-red-600">
+                    {{ $message }}
+                </p>
+            @enderror
+
+        </div>
+
+        <div>
+            <label for="wallThicknessCm" class="mb-1 block text-sm font-medium text-slate-700">
+                Väggtjocklek (cm)
+            </label>
+
+            <input
+                id="wallThicknessCm"
+                type="number"
+                min="5"
+                max="50"
+                step="1"
+                wire:model.live.debounce.500ms="wallThicknessCm"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2"
+            >
+
+            @error('wallThicknessCm')
+                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+            @enderror
+        </div>
+
+    </div>
+
+    {{-- Zoom toolbar --}}
     <div class="mb-3 flex flex-wrap items-center
                 justify-between gap-3">
 
@@ -90,13 +244,13 @@ new class extends Component
         wire:ignore
         data-floor-plan-editor
         id="floor-plan-canvas"
-        class="h-[500px] w-full overflow-hidden
+        class="h-[600px] w-full overflow-hidden
                rounded-xl border border-gray-300
                bg-slate-50 touch-none select-none"
     >
     </div>
 
-    {{-- Editor information --}}
+    {{-- Instructions --}}
     <div class="mt-3 flex flex-wrap
                 items-center justify-between gap-2">
 
@@ -107,6 +261,33 @@ new class extends Component
         <p class="text-sm text-gray-500">
             Scrolla för att zooma.
         </p>
+
+    </div>
+
+    {{-- Room measurement information --}}
+    <div class="mt-5 rounded-lg bg-slate-50 p-4">
+
+        <h3 class="text-sm font-semibold text-gray-800">
+            Rumsinformation
+        </h3>
+
+        <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+
+            <p class="text-sm text-gray-600">
+                Bredd:
+                <strong class="text-gray-900">
+                    {{ $widthCm }} cm
+                </strong>
+            </p>
+
+            <p class="text-sm text-gray-600">
+                Höjd:
+                <strong class="text-gray-900">
+                    {{ $heightCm }} cm
+                </strong>
+            </p>
+
+        </div>
 
     </div>
 

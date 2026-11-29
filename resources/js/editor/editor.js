@@ -1,4 +1,3 @@
-
 import { createStage } from './stage';
 
 const activeEditors = new Map();
@@ -31,7 +30,25 @@ function initializeEditor(container) {
         '[data-editor-reset]'
     );
 
+    const initialWidthCm = Number.parseInt(
+        root.dataset.widthCm,
+        10
+    );
+
+    const initialHeightCm = Number.parseInt(
+        root.dataset.heightCm,
+        10
+    );
+
     const editor = createStage(container, {
+        initialWidthCm: Number.isInteger(initialWidthCm)
+            ? initialWidthCm
+            : 400,
+
+        initialHeightCm: Number.isInteger(initialHeightCm)
+            ? initialHeightCm
+            : 300,
+
         onZoomChange(scale) {
             if (zoomLabel) {
                 zoomLabel.textContent =
@@ -40,6 +57,7 @@ function initializeEditor(container) {
         },
     });
 
+    // Responsive canvas sizing.
     const resizeObserver = new ResizeObserver(() => {
         editor.resize(
             container.clientWidth,
@@ -49,11 +67,14 @@ function initializeEditor(container) {
 
     resizeObserver.observe(container);
 
+    // Manage event listeners.
     const abortController = new AbortController();
+
     const listenerOptions = {
         signal: abortController.signal,
     };
 
+    // Zoom controls.
     zoomInButton?.addEventListener(
         'click',
         editor.zoomIn,
@@ -72,6 +93,43 @@ function initializeEditor(container) {
         listenerOptions
     );
 
+    // Receive validated room dimensions from Livewire.
+    window.addEventListener(
+        'room-dimensions-updated',
+        (event) => {
+            const widthCm = Number(event.detail.widthCm);
+            const heightCm = Number(event.detail.heightCm);
+
+            try {
+                editor.setRoomDimensions(
+                    widthCm,
+                    heightCm
+                );
+            } catch (error) {
+                console.error(
+                    'Could not update room dimensions:',
+                    error
+                );
+            }
+        },
+        listenerOptions
+    );
+
+    window.addEventListener(
+        'wall-thickness-updated',
+        (event) => {
+            const thicknessCm = Number(event.detail.thicknessCm);
+
+            try {
+                editor.setWallThickness(thicknessCm);
+                console.log('Updated wall thickness:', thicknessCm);
+            } catch (error) {
+                console.error('Could not update wall thickness:', error);
+            }
+        },
+        listenerOptions
+    );
+
     function cleanup() {
         resizeObserver.disconnect();
 
@@ -85,6 +143,11 @@ function initializeEditor(container) {
     activeEditors.set(container, cleanup);
 
     console.log('Får det plats? editor initialized.');
+
+    console.log(
+        'Initial floor plan:',
+        editor.getFloorPlan()
+    );
 }
 
 function initializeAllEditors() {

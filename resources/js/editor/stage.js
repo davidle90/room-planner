@@ -1,7 +1,7 @@
-
 import Konva from 'konva';
 
 import { editorConfig } from './config';
+import { createRoom } from './room';
 
 export function createStage(container, options = {}) {
     if (!container) {
@@ -17,19 +17,18 @@ export function createStage(container, options = {}) {
         height,
     });
 
-    // Camera state: position in screen pixels and zoom factor.
     const camera = {
         x: width / 2,
         y: height / 2,
         scale: editorConfig.camera.initialZoom,
     };
 
-    // Grid layer is behind all drawing objects.
+    // Grid layer.
     const gridLayer = new Konva.Layer({
         listening: false,
     });
 
-    // Future rooms, walls, doors and furniture go here.
+    // Room and future drawing objects.
     const contentLayer = new Konva.Layer();
 
     stage.add(gridLayer);
@@ -38,13 +37,36 @@ export function createStage(container, options = {}) {
     const gridConfig = editorConfig.grid;
     const cameraConfig = editorConfig.camera;
 
+    // Initial room dimensions.
+    const initialWidthCm = options.initialWidthCm ?? 400;
+    const initialHeightCm = options.initialHeightCm ?? 300;
+
+    // Structured floor plan data.
+    const floorPlan = {
+        version: 1,
+        unit: 'cm',
+        room: { id: 'room-1', width: initialWidthCm, height: initialHeightCm },
+        walls: [],
+        doors: [],
+        windows: [],
+        furniture: [],
+    };
+
+    // Create the room.
+    const room = createRoom(
+        contentLayer,
+        initialWidthCm,
+        initialHeightCm
+    );
+
+    Object.assign(floorPlan, room.getData());
+
     function redrawGrid() {
         gridLayer.destroyChildren();
 
         const spacing = gridConfig.spacing;
         const scale = camera.scale;
 
-        // Convert visible screen bounds into world coordinates.
         const left = -camera.x / scale - spacing;
         const right = (width - camera.x) / scale + spacing;
 
@@ -124,7 +146,6 @@ export function createStage(container, options = {}) {
             Math.max(cameraConfig.minZoom, newScale)
         );
 
-        // Find the world coordinate beneath the pointer.
         const worldPoint = {
             x: (pointer.x - camera.x) / camera.scale,
             y: (pointer.y - camera.y) / camera.scale,
@@ -132,7 +153,6 @@ export function createStage(container, options = {}) {
 
         camera.scale = clampedScale;
 
-        // Keep that world coordinate beneath the same pointer.
         camera.x = pointer.x - worldPoint.x * clampedScale;
         camera.y = pointer.y - worldPoint.y * clampedScale;
 
@@ -174,7 +194,6 @@ export function createStage(container, options = {}) {
 
         let direction = event.evt.deltaY > 0 ? -1 : 1;
 
-        // Trackpad pinch gestures may use Ctrl + wheel.
         if (event.evt.ctrlKey) {
             direction *= -1;
         }
@@ -186,7 +205,7 @@ export function createStage(container, options = {}) {
         zoomAt(camera.scale * factor, pointer);
     });
 
-    // Pan by dragging empty canvas space.
+    // Pan using empty canvas space.
     let isPanning = false;
     let panStart = null;
 
@@ -195,7 +214,6 @@ export function createStage(container, options = {}) {
             return;
         }
 
-        // Only use the left mouse button.
         if (
             event.evt.type === 'mousedown' &&
             event.evt.button !== 0
@@ -260,11 +278,38 @@ export function createStage(container, options = {}) {
     stage.on('mousemove touchmove', movePanning);
     stage.on('mouseup touchend touchcancel', stopPanning);
 
-    // Also stop panning if the mouse is released outside the canvas.
     const documentRef = container.ownerDocument;
 
     documentRef.addEventListener('mouseup', stopPanning);
     documentRef.addEventListener('touchend', stopPanning);
+
+    // Update room measurements.
+    function setRoomDimensions(widthCm, heightCm) {
+        if (
+            !Number.isInteger(widthCm) ||
+            !Number.isInteger(heightCm) ||
+            widthCm < 50 ||
+            heightCm < 50 ||
+            widthCm > 2000 ||
+            heightCm > 2000
+        ) {
+            throw new Error('Invalid room dimensions.');
+        }
+
+        room.updateDimensions(widthCm, heightCm);
+
+        Object.assign(floorPlan, room.getData());
+    }
+
+    function setWallThickness(thicknessCm) {
+        room.updateWallThickness(thicknessCm);
+        Object.assign(floorPlan, room.getData());
+    }
+
+    // Return a copy of the current project data.
+    function getFloorPlan() {
+        return JSON.parse(JSON.stringify(room.getData()));
+    }
 
     // Responsive resizing.
     function resize(newWidth, newHeight) {
@@ -282,7 +327,6 @@ export function createStage(container, options = {}) {
             height,
         });
 
-        // Keep the same world coordinate at the viewport center.
         camera.x += deltaX;
         camera.y += deltaY;
 
@@ -307,10 +351,14 @@ export function createStage(container, options = {}) {
         gridLayer,
         contentLayer,
         camera,
+        room,
         resize,
         zoomIn,
         zoomOut,
         resetView,
+        setRoomDimensions,
+        setWallThickness,
+        getFloorPlan,
         destroy,
     };
 }
