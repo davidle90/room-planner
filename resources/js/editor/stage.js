@@ -395,6 +395,10 @@ export function createStage(container, options = {}) {
         return furniture.addFurnitureCentered(type);
     }
 
+    function removeSelectedFurniture() {
+        return furniture.removeSelectedFurniture();
+    }
+
     function restoreHistoryState(state) {
         if (
             !state ||
@@ -529,6 +533,7 @@ export function createStage(container, options = {}) {
         loadFloorPlan,
         addFurnitureFromDrop,
         addFurnitureCentered,
+        removeSelectedFurniture,
         validateLayout,
         setFurnitureClearanceCm,
         undo,

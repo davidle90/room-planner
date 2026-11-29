@@ -297,6 +297,14 @@ new class extends Component
 
             <button
                 type="button"
+                data-editor-delete-furniture
+                class="rounded-md border border-red-300 px-3 py-2 text-sm text-red-700 hover:bg-red-50"
+            >
+                Ta bort vald möbel
+            </button>
+
+            <button
+                type="button"
                 data-editor-undo
                 class="rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
             >

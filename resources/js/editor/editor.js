@@ -34,6 +34,10 @@ function initializeEditor(container) {
         '[data-editor-reset]'
     );
 
+    const deleteFurnitureButton = root.querySelector(
+        '[data-editor-delete-furniture]'
+    );
+
     const undoButton = root.querySelector('[data-editor-undo]');
     const redoButton = root.querySelector('[data-editor-redo]');
 
@@ -109,6 +113,14 @@ function initializeEditor(container) {
     resetButton?.addEventListener(
         'click',
         editor.resetView,
+        listenerOptions
+    );
+
+    deleteFurnitureButton?.addEventListener(
+        'click',
+        () => {
+            editor.removeSelectedFurniture();
+        },
         listenerOptions
     );
 
@@ -324,6 +336,19 @@ function initializeEditor(container) {
             target instanceof HTMLSelectElement ||
             target?.isContentEditable
         ) {
+            return;
+        }
+
+        if (
+            event.key === 'Delete' ||
+            event.key === 'Backspace'
+        ) {
+            const removed = editor.removeSelectedFurniture();
+
+            if (removed) {
+                event.preventDefault();
+            }
+
             return;
         }
 

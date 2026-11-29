@@ -609,6 +609,35 @@ export function createFurnitureManager(
         return selectedId;
     }
 
+    function removeSelectedFurniture() {
+        if (!selectedId || !items.has(selectedId)) {
+            return false;
+        }
+
+        const id = selectedId;
+        const node = nodes.get(id);
+
+        transformer.nodes([]);
+
+        if (node) {
+            node.destroy();
+        }
+
+        items.delete(id);
+        nodes.delete(id);
+        lastValidGeometry.delete(id);
+
+        selectedId = null;
+
+        refreshValidationStyles();
+        transformer.forceUpdate();
+        layer.batchDraw();
+
+        notifyChange();
+
+        return true;
+    }
+
     function clearFurniture() {
         transformer.nodes([]);
 
@@ -669,6 +698,7 @@ export function createFurnitureManager(
         updateRoomDimensions,
         selectFurniture,
         deselectFurniture,
+        removeSelectedFurniture,
         getSelectedId,
         getData,
         getValidation,
